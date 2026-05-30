@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pengguna - e-Runner System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { background: #f0f2f5; }
+        .navbar { background: #8B0000; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; color: white; }
+        .logo { font-size: 1.2rem; font-weight: 600; }
+        .btn-logout { background: rgba(255,255,255,0.2); border: none; padding: 8px 20px; border-radius: 40px; color: white; cursor: pointer; }
+        .dashboard-content { padding: 24px; max-width: 1200px; margin: 0 auto; }
+        .two-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr)); gap: 24px; }
+        .card { background: white; border-radius: 20px; margin-bottom: 24px; overflow: hidden; }
+        .card-header { padding: 18px 24px; border-bottom: 2px solid #eef2f6; font-weight: 700; }
+        .card-header i { color: #c0392b; margin-right: 8px; }
+        .card-body { padding: 20px 24px; max-height: 600px; overflow-y: auto; }
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+        input, select, textarea { width: 100%; padding: 12px; border: 1px solid #cfdfed; border-radius: 14px; }
+        .btn-primary { background: #c0392b; color: white; border: none; padding: 12px; border-radius: 40px; font-weight: 600; width: 100%; cursor: pointer; }
+        .badge { padding: 4px 12px; border-radius: 40px; font-size: 11px; font-weight: 600; display: inline-block; }
+        .badge-priority-3 { background: #dc3545; color: white; }
+        .badge-priority-2 { background: #fd7e14; color: white; }
+        .badge-priority-1 { background: #28a745; color: white; }
+        .badge-pending { background: #fff3cd; color: #856404; }
+        .badge-active { background: #d1ecf1; color: #0c5460; }
+        .badge-completed { background: #d4edda; color: #155724; }
+        .job-item { background: #f9fbfe; border-radius: 16px; padding: 14px; margin-bottom: 12px; border-left: 4px solid #c0392b; }
+        .destinations-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; min-height: 50px; }
+        .dest-item { background: #e8f4fd; padding: 6px 12px; border-radius: 20px; font-size: 12px; display: inline-flex; align-items: center; gap: 8px; }
+        .remove-dest { background: none; border: none; color: #c0392b; cursor: pointer; }
+        .add-dest-btn { background: #eef2f7; padding: 10px; text-align: center; border-radius: 16px; cursor: pointer; color: #c0392b; font-weight: 600; }
+        .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-content { background: white; border-radius: 24px; padding: 24px; width: 450px; max-width: 90%; }
+        .loading { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 9999; justify-content: center; align-items: center; color: white; }
+        .last-update { font-size: 11px; color: #666; text-align: center; margin-top: 16px; }
+        .refresh-btn { background: #17a2b8; color: white; border: none; padding: 6px 12px; border-radius: 20px; cursor: pointer; font-size: 12px; margin-left: 10px; }
+    </style>
+</head>
+<body>
+    <div class="navbar">
+        <div class="logo"><i class="fas fa-ambulance"></i> e-Runner System | Pengguna</div>
+        <div><span id="currentUserDisplay"></span> <button class="btn-logout" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Keluar</button></div>
+    </div>
+
+    <div class="dashboard-content">
+        <div class="two-columns">
+            <div class="card">
+                <div class="card-header"><i class="fas fa-file-medical"></i> Permohonan Runner</div>
+                <div class="card-body">
+                    <form id="requestForm">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                            <div class="form-group"><label>👤 Nama Pemohon</label><input type="text" id="requesterName" required placeholder="Nama penuh"></div>
+                            <div class="form-group"><label>MRN Pesakit</label><input type="text" id="mrn" required placeholder="MRN-xxxx"></div>
+                        </div>
+                        <div class="form-group"><label>Nama Pesakit</label><input type="text" id="patientName" required></div>
+                        <div class="form-group">
+                            <label>Tahap Keutamaan</label>
+                            <select id="priorityLevel" required>
+                                <option value="">Pilih</option>
+                                <option value="3">🔴 TAHAP 3 (Kritikal/Kecemasan)</option>
+                                <option value="2">🟠 TAHAP 2 (Sederhana)</option>
+                                <option value="1">🟢 TAHAP 1 (Biasa)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Zon ED</label>
+                            <select id="edZone" required>
+                                <option value="">Pilih</option>
+                                <option value="Red Zone">🔴 Red Zone</option>
+                                <option value="Yellow Cubicle 1">🟡 Yellow Cubicle 1</option>
+                                <option value="Yellow Cubicle 2">🟡 Yellow Cubicle 2</option>
+                                <option value="Yellow Cubicle 3">🟡 Yellow Cubicle 3</option>
+                                <option value="Ccars">🚑 Ccars</option>
+                                <option value="Blue Zone">🔵 Blue Zone</option>
+                                <option value="Green Zone">🟢 Green Zone</option>
+                            </select>
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                            <div class="form-group"><label>Kaedah</label><select id="transportMethod" required><option value="Wheel Chair">♿ Wheel Chair</option><option value="Stretcher">🛏️ Stretcher</option></select></div>
+                            <div class="form-group"><label>Pengiring</label><select id="escort" required><option value="Ada">✅ Ada</option><option value="Tiada">❌ Tiada</option></select></div>
+                        </div>
+                        <div class="form-group">
+                            <label>Destinasi</label>
+                            <div id="destinationsContainer">
+                                <div id="selectedDestinations" class="destinations-list"></div>
+                                <div class="add-dest-btn" id="addDestinationBtn"><i class="fas fa-plus"></i> Tambah Destinasi</div>
+                            </div>
+                        </div>
+                        <div class="form-group"><label>Catatan</label><textarea id="notes" rows="2"></textarea></div>
+                        <button type="submit" class="btn-primary"><i class="fas fa-paper-plane"></i> Hantar Permohonan</button>
+                        <div id="userMsg" class="form-message" style="margin-top:16px; text-align:center; font-size:13px;"></div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><i class="fas fa-history"></i> Sejarah Permohonan <button id="refreshHistoryBtn" class="refresh-btn"><i class="fas fa-sync-alt"></i> Refresh</button></div>
+                <div class="card-body">
+                    <div style="display: flex; gap: 16px; margin-bottom: 16px; flex-wrap: wrap;">
+                        <label>Papar:</label>
+                        <select id="historyStatusFilter">
+                            <option value="all">📋 Semua</option>
+                            <option value="pending">⏳ Pending</option>
+                            <option value="accepted">🚶 Dalam Proses</option>
+                            <option value="completed">✅ Selesai</option>
+                        </select>
+                    </div>
+                    <div id="userHistoryList"></div>
+                    <div class="last-update" id="lastUpdateTime"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Destination Modal -->
+    <div id="destinationModal" class="modal">
+        <div class="modal-content">
+            <h3>Tambah Destinasi</h3>
+            <div class="form-group"><label>Jenis Destinasi</label><select id="modalDestType"><option value="Wad">🏥 Wad</option><option value="X-Ray">🩻 X-Ray</option><option value="CT Scan">📡 CT Scan</option><option value="PAC">🏥 PAC</option><option value="Lain-lain">📝 Lain-lain</option></select></div>
+            <div id="modalWardGroup" style="display:none;"><div class="form-group"><label>Pilih Wad</label><select id="modalWardSelect"><option value="">Pilih</option><option value="1A">Wad 1A</option><option value="1B">Wad 1B</option><option value="2A">Wad 2A</option><option value="2B">Wad 2B</option><option value="3A">Wad 3A</option><option value="3B">Wad 3B</option></select></div></div>
+            <div id="modalOtherGroup" style="display:none;"><div class="form-group"><label>Destinasi Lain</label><input type="text" id="modalOtherInput" placeholder="Contoh: Farmasi"></div></div>
+            <div style="display:flex; gap:12px; margin-top:20px;"><button id="modalConfirmBtn" class="btn-primary">Tambah</button><button id="modalCancelBtn" class="btn-primary" style="background:#6c757d;">Batal</button></div>
+        </div>
+    </div>
+
+    <div id="loadingOverlay" class="loading"><i class="fas fa-spinner fa-spin fa-3x"></i></div>
+
+    <script type="module">
+        import { db } from './firebase-config.js';
+        import { collection, addDoc, deleteDoc, doc, query, where, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        let currentUser = null;
+        let tempDestinations = [];
+        let cachedHistory = null;
+        let cachedTime = 0;
+        const CACHE_DURATION = 30000;
+
+        function showLoading(show) { document.getElementById('loadingOverlay').style.display = show ? 'flex' : 'none'; }
+        function updateLastUpdateTime() { document.getElementById('lastUpdateTime').innerHTML = `<i class="fas fa-clock"></i> Terakhir dikemas kini: ${new Date().toLocaleTimeString('ms-MY')}`; }
+
+        function getPriorityInfo(level) { 
+            if (level === 3) return { label: "🔴 Tahap 3", color: "badge-priority-3" }; 
+            if (level === 2) return { label: "🟠 Tahap 2", color: "badge-priority-2" }; 
+            return { label: "🟢 Tahap 1", color: "badge-priority-1" }; 
+        }
+        
+        function getZoneColor(zone) { 
+            const c = { 'Red Zone':'badge-red','Yellow Cubicle 1':'badge-yellow','Ccars':'badge-blue','Blue Zone':'badge-blue','Green Zone':'badge-green' }; 
+            return c[zone] || 'badge-pending'; 
+        }
+
+        async function loadUserHistory(forceRefresh = false) {
+            const now = Date.now();
+            if (!forceRefresh && cachedHistory && (now - cachedTime) < CACHE_DURATION) {
+                return cachedHistory;
+            }
+            
+            showLoading(true);
+            try {
+                const q = query(collection(db, 'jobs'), 
+                    where("createdBy", "==", currentUser.id),
+                    orderBy("createdAt", "desc"),
+                    limit(100));
+                const snapshot = await getDocs(q);
+                const jobs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                cachedHistory = jobs;
+                cachedTime = now;
+                return jobs;
+            } catch (error) {
+                console.error(error);
+                return cachedHistory || [];
+            } finally {
+                showLoading(false);
+                updateLastUpdateTime();
+            }
+        }
+
+        async function deleteJobById(jobId) { 
+            if (confirm('Batalkan permohonan ini?')) { 
+                showLoading(true); 
+                await deleteDoc(doc(db, 'jobs', jobId)); 
+                cachedHistory = null;
+                await renderUserHistory(); 
+                showLoading(false); 
+            } 
+        }
+
+        async function createJob(jobData) {
+            const newJob = { ...jobData, createdAt: new Date().toISOString(), status: 'pending', acceptedBy: null, acceptedByName: null, acceptedAt: null, completedAt: null, durationMinutes: null };
+            await addDoc(collection(db, 'jobs'), newJob);
+            cachedHistory = null;
+            return newJob;
+        }
+
+        async function renderUserHistory() {
+            const filterValue = document.getElementById('historyStatusFilter').value;
+            let myJobs = await loadUserHistory();
+            
+            if (filterValue !== 'all') myJobs = myJobs.filter(j => j.status === filterValue);
+            
+            const container = document.getElementById('userHistoryList');
+            if (myJobs.length === 0) { container.innerHTML = '<div class="small-text">Tiada permohonan</div>'; return; }
+            
+            container.innerHTML = myJobs.map(job => {
+                const p = getPriorityInfo(job.priorityLevel || 1);
+                const canEdit = job.status === 'pending';
+                return `<div class="job-item"><strong>${job.patient}</strong> (${job.mrn})<br><span class="badge ${p.color}">${p.label}</span> <span class="badge ${getZoneColor(job.edZone)}">${job.edZone}</span><br>Destinasi: ${job.destinationsStr}<br><small>📅 ${new Date(job.createdAt).toLocaleString()}</small><br>Status: <span class="badge ${job.status === 'pending' ? 'badge-pending' : job.status === 'accepted' ? 'badge-active' : 'badge-completed'}">${job.status}</span>${job.acceptedByName ? `<br><small>✅ Runner: ${job.acceptedByName}</small>` : ''}<div style="margin-top:8px;">${canEdit ? `<button class="delete-job-btn" data-id="${job.id}" style="background:#dc3545; color:white; border:none; padding:6px 12px; border-radius:20px; cursor:pointer;"><i class="fas fa-trash"></i> Batal</button>` : ''}</div></div>`;
+            }).join('');
+            
+            document.querySelectorAll('.delete-job-btn').forEach(btn => btn.onclick = () => deleteJobById(btn.dataset.id));
+        }
+
+        function updateDestinationsDisplay() {
+            const container = document.getElementById('selectedDestinations');
+            if (tempDestinations.length === 0) container.innerHTML = '<div class="small-text">Klik "Tambah Destinasi"</div>';
+            else container.innerHTML = tempDestinations.map((d, idx) => `<div class="dest-item">${d.type === 'Wad' ? `🏥 Wad ${d.ward}` : d.type === 'Lain-lain' ? `📝 ${d.other}` : `🏥 ${d.type}`}<button class="remove-dest" data-idx="${idx}"><i class="fas fa-times-circle"></i></button></div>`).join('');
+            document.querySelectorAll('.remove-dest').forEach(btn => btn.onclick = () => { tempDestinations.splice(parseInt(btn.dataset.idx), 1); updateDestinationsDisplay(); });
+        }
+
+        function initDestinationModal() {
+            const modal = document.getElementById('destinationModal');
+            document.getElementById('addDestinationBtn').onclick = () => modal.style.display = 'flex';
+            document.getElementById('modalConfirmBtn').onclick = () => {
+                const type = document.getElementById('modalDestType').value;
+                let dest = { type };
+                if (type === 'Wad') { const ward = document.getElementById('modalWardSelect').value; if (!ward) { alert('Pilih wad'); return; } dest.ward = ward; }
+                else if (type === 'Lain-lain') { const other = document.getElementById('modalOtherInput').value.trim(); if (!other) { alert('Nyatakan destinasi'); return; } dest.other = other; }
+                tempDestinations.push(dest); updateDestinationsDisplay(); modal.style.display = 'none';
+                document.getElementById('modalWardSelect').value = ''; document.getElementById('modalOtherInput').value = '';
+            };
+            document.getElementById('modalCancelBtn').onclick = () => modal.style.display = 'none';
+            document.getElementById('modalDestType').onchange = function() {
+                document.getElementById('modalWardGroup').style.display = this.value === 'Wad' ? 'block' : 'none';
+                document.getElementById('modalOtherGroup').style.display = this.value === 'Lain-lain' ? 'block' : 'none';
+            };
+        }
+
+        async function init() {
+            const stored = localStorage.getItem('currentUser');
+            if (!stored) { window.location.href = 'login.html'; return; }
+            currentUser = JSON.parse(stored);
+            if (currentUser.role !== 'user') { window.location.href = 'index.html'; return; }
+            
+            document.getElementById('currentUserDisplay').innerHTML = `<i class="fas fa-user-circle"></i> ${currentUser.name}`;
+            document.getElementById('logoutBtn').onclick = () => { localStorage.removeItem('currentUser'); window.location.href = 'index.html'; };
+            document.getElementById('refreshHistoryBtn').onclick = () => { cachedHistory = null; renderUserHistory(); };
+            
+            await renderUserHistory();
+            initDestinationModal();
+            
+            document.getElementById('historyStatusFilter').onchange = () => renderUserHistory();
+            document.getElementById('requestForm').onsubmit = async (e) => {
+                e.preventDefault();
+                const requesterName = document.getElementById('requesterName').value.trim();
+                const mrn = document.getElementById('mrn').value.trim();
+                const patient = document.getElementById('patientName').value.trim();
+                const priorityLevel = document.getElementById('priorityLevel').value;
+                const edZone = document.getElementById('edZone').value;
+                const transportMethod = document.getElementById('transportMethod').value;
+                const escort = document.getElementById('escort').value;
+                const notes = document.getElementById('notes').value;
+                if (!requesterName || !mrn || !patient || !priorityLevel || !edZone) { document.getElementById('userMsg').innerHTML = '<span style="color:red;">Lengkapkan semua!</span>'; return; }
+                if (tempDestinations.length === 0) { document.getElementById('userMsg').innerHTML = '<span style="color:red;">Tambah destinasi!</span>'; return; }
+                const destinationsStr = tempDestinations.map(d => d.type === 'Wad' ? `Wad ${d.ward}` : d.type === 'Lain-lain' ? d.other : d.type).join(' → ');
+                await createJob({ requesterName, mrn, patient, priorityLevel: parseInt(priorityLevel), edZone, transportMethod, escort, destinationsStr, notes, createdBy: currentUser.id, createdByName: currentUser.name });
+                document.getElementById('userMsg').innerHTML = '<span style="color:green;">✔ Permohonan dihantar!</span>';
+                document.getElementById('requestForm').reset(); tempDestinations = []; updateDestinationsDisplay();
+                await renderUserHistory();
+                setTimeout(() => document.getElementById('userMsg').innerHTML = '', 3000);
+            };
+        }
+        init();
+    </script>
+</body>
+</html>

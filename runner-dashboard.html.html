@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Runner Dashboard - e-Runner System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { background: #f0f2f5; }
+        .navbar { background: #8B0000; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; color: white; }
+        .logo { font-size: 1.2rem; font-weight: 600; }
+        .btn-logout { background: rgba(255,255,255,0.2); border: none; padding: 8px 20px; border-radius: 40px; color: white; cursor: pointer; }
+        .dashboard-content { padding: 24px; max-width: 1400px; margin: 0 auto; }
+        .three-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; margin-bottom: 24px; }
+        .card { background: white; border-radius: 20px; overflow: hidden; }
+        .card-header { padding: 18px 24px; border-bottom: 2px solid #eef2f6; font-weight: 700; }
+        .card-header i { color: #c0392b; margin-right: 8px; }
+        .card-body { padding: 20px 24px; max-height: 500px; overflow-y: auto; }
+        .badge { padding: 4px 12px; border-radius: 40px; font-size: 11px; font-weight: 600; display: inline-block; }
+        .badge-priority-3 { background: #dc3545; color: white; }
+        .badge-priority-2 { background: #fd7e14; color: white; }
+        .badge-priority-1 { background: #28a745; color: white; }
+        .badge-pending { background: #fff3cd; color: #856404; }
+        .badge-active { background: #d1ecf1; color: #0c5460; }
+        .badge-completed { background: #d4edda; color: #155724; }
+        .job-item { background: #f9fbfe; border-radius: 16px; padding: 14px; margin-bottom: 12px; border-left: 4px solid #c0392b; }
+        .btn-primary { background: #c0392b; color: white; border: none; padding: 8px 16px; border-radius: 40px; cursor: pointer; }
+        .btn-success { background: #2b7e3a; color: white; border: none; padding: 8px 16px; border-radius: 40px; cursor: pointer; }
+        .btn-warning { background: #fd7e14; color: white; border: none; padding: 8px 16px; border-radius: 40px; cursor: pointer; }
+        .info-banner { background: #e8f4fd; border-radius: 20px; padding: 16px; margin-bottom: 24px; }
+        .priority-note { margin-top: 8px; font-size: 13px; }
+        .last-update { font-size: 11px; color: #666; margin-top: 8px; text-align: center; }
+        .loading { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 9999; justify-content: center; align-items: center; color: white; }
+        .refresh-btn { background: #17a2b8; color: white; border: none; padding: 6px 12px; border-radius: 20px; cursor: pointer; font-size: 12px; margin-left: 10px; }
+        .cancel-reason { font-size: 11px; color: #fd7e14; margin-top: 5px; padding: 4px 8px; background: #fff3cd; border-radius: 8px; display: inline-block; }
+        .alert-banner-runner { background: #dc3545; color: white; border-radius: 16px; padding: 12px 16px; margin-bottom: 16px; display: none; }
+        .alert-banner-runner.show { display: block; animation: blink 1s infinite; }
+        @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
+        
+        .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-content { background: white; border-radius: 24px; padding: 24px; width: 400px; max-width: 90%; }
+        .modal textarea { width: 100%; padding: 12px; border: 1px solid #cfdfed; border-radius: 12px; margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <div class="navbar">
+        <div class="logo"><i class="fas fa-ambulance"></i> e-Runner System | Runner</div>
+        <div><span id="currentUserDisplay"></span> <button class="btn-logout" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Keluar</button></div>
+    </div>
+
+    <div class="dashboard-content">
+        <!-- Alert Banner untuk Order Tidak Direspon -->
+        <div id="alertBannerRunner" class="alert-banner-runner">
+            <i class="fas fa-exclamation-triangle"></i> <strong>PERHATIAN:</strong> Terdapat tugasan yang tidak direspon melebihi 1 jam!
+        </div>
+
+        <div class="info-banner">
+            <i class="fas fa-user-circle"></i> Anda login sebagai: <strong id="runnerNameDisplay"></strong>
+            <button id="manualRefreshBtn" class="refresh-btn"><i class="fas fa-sync-alt"></i> Refresh Manual</button>
+            <div class="priority-note"><i class="fas fa-info-circle"></i> Tugasan mengikut keutamaan: <span class="priority-3">🔴 Tahap 3</span> > <span class="priority-2">🟠 Tahap 2</span> > <span class="priority-1">🟢 Tahap 1</span></div>
+        </div>
+
+        <div class="three-columns">
+            <div class="card"><div class="card-header"><i class="fas fa-bell"></i> Tugasan Baru <span id="pendingCount" class="badge" style="margin-left:8px;">0</span></div><div class="card-body" id="pendingJobsList"></div></div>
+            <div class="card"><div class="card-header"><i class="fas fa-walking"></i> Dalam Proses <span id="acceptedCount" class="badge" style="margin-left:8px;">0</span></div><div class="card-body" id="acceptedJobsList"></div></div>
+            <div class="card"><div class="card-header"><i class="fas fa-chart-line"></i> Statistik</div><div class="card-body" id="runnerStats" style="text-align:center;"></div></div>
+        </div>
+
+        <div class="card"><div class="card-header"><i class="fas fa-clock"></i> Sejarah Selesai (20 Terkini)</div><div class="card-body" id="runnerHistoryList"></div></div>
+        <div class="last-update" id="lastUpdateTime">Mengambil data...</div>
+    </div>
+
+    <!-- Modal Cancel Reason -->
+    <div id="cancelModal" class="modal">
+        <div class="modal-content">
+            <h3><i class="fas fa-times-circle"></i> Sebab Batalkan Tugasan</h3>
+            <p style="margin: 10px 0;">Sila pilih atau nyatakan sebab:</p>
+            <select id="cancelReasonSelect">
+                <option value="Terlalu jauh lokasi">📍 Terlalu jauh lokasi</option>
+                <option value="Sibuk dengan tugasan lain">⏰ Sibuk dengan tugasan lain</option>
+                <option value="Kesilapan tekan accept">🔄 Kesilapan tekan accept</option>
+                <option value="Pesakit sudah tiada">🏥 Pesakit sudah tiada</option>
+                <option value="Lain-lain">📝 Lain-lain (nyatakan)</option>
+            </select>
+            <textarea id="cancelReasonOther" rows="3" placeholder="Nyatakan sebab lain..." style="display:none;"></textarea>
+            <div style="display:flex; gap:12px; margin-top:20px;">
+                <button id="confirmCancelBtn" class="btn-primary">Hantar</button>
+                <button id="closeCancelModalBtn" class="btn-secondary">Batal</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="loadingOverlay" class="loading"><i class="fas fa-spinner fa-spin fa-3x"></i><p style="margin-top:15px;">Memuat data...</p></div>
+
+    <script type="module">
+        import { db } from './firebase-config.js';
+        import { collection, doc, updateDoc, getDocs, query, where, limit, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        let currentUser = null;
+        let pendingJobIdToCancel = null;
+        let refreshInterval = null;
+
+        function showLoading(show) { document.getElementById('loadingOverlay').style.display = show ? 'flex' : 'none'; }
+        function updateLastUpdateTime() { document.getElementById('lastUpdateTime').innerHTML = `<i class="fas fa-clock"></i> Terakhir dikemas kini: ${new Date().toLocaleTimeString('ms-MY')}`; }
+
+        function getPriorityInfo(level) { 
+            if (level === 3) return { label: "🔴 Tahap 3", color: "badge-priority-3", order: 3 }; 
+            if (level === 2) return { label: "🟠 Tahap 2", color: "badge-priority-2", order: 2 }; 
+            return { label: "🟢 Tahap 1", color: "badge-priority-1", order: 1 }; 
+        }
+        
+        function getZoneColor(zone) { 
+            const c = { 'Red Zone':'badge-red','Yellow Cubicle 1':'badge-yellow','Ccars':'badge-blue','Blue Zone':'badge-blue','Green Zone':'badge-green' }; 
+            return c[zone] || 'badge-pending'; 
+        }
+
+        function checkUnrespondedJobsForRunner(jobs) {
+            const now = new Date();
+            const hasUnresponded = jobs.some(job => {
+                if (job.status !== 'pending') return false;
+                const createdAt = new Date(job.createdAt);
+                const hoursDiff = (now - createdAt) / (1000 * 60 * 60);
+                return hoursDiff >= 1;
+            });
+            
+            const alertBanner = document.getElementById('alertBannerRunner');
+            if (hasUnresponded) {
+                alertBanner.classList.add('show');
+            } else {
+                alertBanner.classList.remove('show');
+            }
+        }
+
+        async function loadJobs(forceRefresh = false) {
+            try {
+                const pendingQuery = query(collection(db, 'jobs'), 
+                    where("status", "==", "pending"),
+                    orderBy("priorityLevel", "desc"),
+                    orderBy("createdAt", "asc"),
+                    limit(100));
+                
+                const acceptedQuery = query(collection(db, 'jobs'), 
+                    where("status", "==", "accepted"),
+                    limit(100));
+                
+                const [pendingSnapshot, acceptedSnapshot] = await Promise.all([
+                    getDocs(pendingQuery),
+                    getDocs(acceptedQuery)
+                ]);
+                
+                const pendingJobs = pendingSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                const acceptedJobs = acceptedSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                
+                const completedQuery = query(collection(db, 'jobs'), 
+                    where("status", "==", "completed"),
+                    orderBy("completedAt", "desc"),
+                    limit(50));
+                const completedSnapshot = await getDocs(completedQuery);
+                const completedJobs = completedSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                
+                return { pending: pendingJobs, accepted: acceptedJobs, completed: completedJobs };
+            } catch (error) {
+                console.error('Load jobs error:', error);
+                return { pending: [], accepted: [], completed: [] };
+            }
+        }
+
+        async function acceptJob(jobId) {
+            showLoading(true);
+            await updateDoc(doc(db, 'jobs', jobId), { 
+                status: 'accepted', 
+                acceptedBy: currentUser.username, 
+                acceptedByName: currentUser.name, 
+                acceptedAt: new Date().toISOString() 
+            });
+            await renderRunnerDashboard();
+            showLoading(false);
+        }
+
+        async function completeJob(jobId) {
+            showLoading(true);
+            await updateDoc(doc(db, 'jobs', jobId), { 
+                status: 'completed', 
+                completedAt: new Date().toISOString() 
+            });
+            await renderRunnerDashboard();
+            showLoading(false);
+        }
+
+        function openCancelModal(jobId) {
+            pendingJobIdToCancel = jobId;
+            document.getElementById('cancelModal').style.display = 'flex';
+            document.getElementById('cancelReasonSelect').value = 'Terlalu jauh lokasi';
+            document.getElementById('cancelReasonOther').style.display = 'none';
+            document.getElementById('cancelReasonOther').value = '';
+        }
+
+        async function confirmCancelJob() {
+            if (!pendingJobIdToCancel) return;
+            
+            const selectReason = document.getElementById('cancelReasonSelect').value;
+            let cancelReason = selectReason;
+            
+            if (selectReason === 'Lain-lain') {
+                const otherReason = document.getElementById('cancelReasonOther').value.trim();
+                if (!otherReason) {
+                    alert('Sila nyatakan sebab lain');
+                    return;
+                }
+                cancelReason = otherReason;
+            }
+            
+            showLoading(true);
+            await updateDoc(doc(db, 'jobs', pendingJobIdToCancel), { 
+                status: 'pending', 
+                acceptedBy: null, 
+                acceptedByName: null, 
+                acceptedAt: null,
+                cancelReason: cancelReason,
+                canceledAt: new Date().toISOString(),
+                canceledBy: currentUser.username
+            });
+            
+            document.getElementById('cancelModal').style.display = 'none';
+            pendingJobIdToCancel = null;
+            await renderRunnerDashboard();
+            showLoading(false);
+            alert('Tugasan telah dibatalkan. Sebab: ' + cancelReason);
+        }
+
+        function closeCancelModal() {
+            document.getElementById('cancelModal').style.display = 'none';
+            pendingJobIdToCancel = null;
+        }
+
+        async function renderRunnerDashboard() {
+            const jobs = await loadJobs();
+            if (!jobs) return;
+            
+            checkUnrespondedJobsForRunner(jobs.pending);
+            
+            const myAccepted = jobs.accepted.filter(j => j.acceptedBy === currentUser.username);
+            const myCompleted = jobs.completed.filter(j => j.acceptedBy === currentUser.username);
+            
+            document.getElementById('pendingCount').innerHTML = jobs.pending.length;
+            document.getElementById('acceptedCount').innerHTML = myAccepted.length;
+            
+            document.getElementById('pendingJobsList').innerHTML = jobs.pending.map(job => {
+                const p = getPriorityInfo(job.priorityLevel || 1);
+                const createdAt = new Date(job.createdAt);
+                const now = new Date();
+                const waitingMinutes = Math.floor((now - createdAt) / (1000 * 60));
+                const isUrgent = waitingMinutes >= 60;
+                
+                return `<div class="job-item" style="${isUrgent ? 'border-left-color: #dc3545; background: #fff5f5;' : ''}">
+                    <strong>${job.patient}</strong> (${job.mrn})<br>
+                    <span class="badge ${p.color}">${p.label}</span> 
+                    <span class="badge ${getZoneColor(job.edZone)}">${job.edZone}</span><br>
+                    🚑 ${job.destinationsStr}<br>
+                    📅 ${new Date(job.createdAt).toLocaleString()}<br>
+                    ${isUrgent ? `<span style="color:#dc3545; font-weight:bold;">⚠️ Menunggu ${waitingMinutes} minit!</span><br>` : ''}
+                    <button class="btn-primary accept-btn" data-id="${job.id}" style="margin-top:8px;"><i class="fas fa-check"></i> Accept Job</button>
+                </div>`;
+            }).join('') || '<div class="small-text">Tiada tugasan baru</div>';
+            
+            document.getElementById('acceptedJobsList').innerHTML = myAccepted.map(job => {
+                const p = getPriorityInfo(job.priorityLevel || 1);
+                const cancelReasonHtml = job.cancelReason ? `<div class="cancel-reason"><i class="fas fa-info-circle"></i> Sebab batal sebelumnya: ${job.cancelReason}</div>` : '';
+                return `<div class="job-item">
+                    <strong>${job.patient}</strong> (${job.mrn})<br>
+                    <span class="badge ${p.color}">${p.label}</span> 
+                    <span class="badge ${getZoneColor(job.edZone)}">${job.edZone}</span><br>
+                    ✅ Diterima: ${new Date(job.acceptedAt).toLocaleString()}<br>
+                    ${cancelReasonHtml}
+                    <div style="margin-top:8px;">
+                        <button class="btn-success complete-btn" data-id="${job.id}"><i class="fas fa-flag-checkered"></i> Complete</button> 
+                        <button class="btn-warning cancel-btn" data-id="${job.id}"><i class="fas fa-times"></i> Cancel Job</button>
+                    </div>
+                </div>`;
+            }).join('') || '<div class="small-text">Tiada tugasan dalam proses</div>';
+            
+            document.getElementById('runnerStats').innerHTML = `<div><i class="fas fa-tasks fa-2x"></i><br><strong style="font-size:32px;">${myCompleted.length}</strong><br>Selesai</div><hr style="margin:15px 0;"><div><i class="fas fa-spinner fa-2x"></i><br><strong style="font-size:32px;">${myAccepted.length}</strong><br>Aktif</div>`;
+            
+            document.getElementById('runnerHistoryList').innerHTML = jobs.completed.filter(j => j.acceptedBy === currentUser.username).map(job => {
+                const p = getPriorityInfo(job.priorityLevel || 1);
+                return `<div class="job-item"><strong>${job.patient}</strong> (${job.mrn})<br><span class="badge ${p.color}">${p.label}</span> <span class="badge ${getZoneColor(job.edZone)}">${job.edZone}</span><br><small>Selesai: ${new Date(job.completedAt).toLocaleString()}</small></div>`;
+            }).join('') || '<div class="small-text">Belum ada tugasan selesai</div>';
+            
+            document.querySelectorAll('.accept-btn').forEach(btn => btn.onclick = () => acceptJob(btn.dataset.id));
+            document.querySelectorAll('.complete-btn').forEach(btn => btn.onclick = () => completeJob(btn.dataset.id));
+            document.querySelectorAll('.cancel-btn').forEach(btn => btn.onclick = () => openCancelModal(btn.dataset.id));
+            
+            updateLastUpdateTime();
+        }
+
+        // Real-time listener for jobs
+        function listenToJobs() {
+            onSnapshot(collection(db, 'jobs'), async () => {
+                await renderRunnerDashboard();
+            });
+        }
+
+        async function init() {
+            const stored = localStorage.getItem('currentUser');
+            if (!stored) { window.location.href = 'login.html'; return; }
+            currentUser = JSON.parse(stored);
+            if (currentUser.role !== 'runner') { window.location.href = 'index.html'; return; }
+            
+            document.getElementById('currentUserDisplay').innerHTML = `<i class="fas fa-user-circle"></i> ${currentUser.name}`;
+            document.getElementById('runnerNameDisplay').innerHTML = currentUser.name;
+            document.getElementById('logoutBtn').onclick = () => { localStorage.removeItem('currentUser'); window.location.href = 'index.html'; };
+            document.getElementById('manualRefreshBtn').onclick = () => renderRunnerDashboard();
+            
+            document.getElementById('cancelReasonSelect').onchange = function() {
+                const otherDiv = document.getElementById('cancelReasonOther');
+                otherDiv.style.display = this.value === 'Lain-lain' ? 'block' : 'none';
+            };
+            
+            document.getElementById('confirmCancelBtn').onclick = confirmCancelJob;
+            document.getElementById('closeCancelModalBtn').onclick = closeCancelModal;
+            
+            await renderRunnerDashboard();
+            listenToJobs();
+            
+            refreshInterval = setInterval(async () => {
+                await renderRunnerDashboard();
+            }, 30000);
+        }
+        
+        init();
+    </script>
+</body>
+</html>
